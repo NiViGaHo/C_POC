@@ -1,0 +1,14 @@
+
+CREATE TABLE reference_date_formats (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL,
+  date_value TEXT NOT NULL,
+  date_format TEXT NOT NULL,
+  is_active BOOLEAN DEFAULT 1,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+ALTER TABLE scans ADD COLUMN detected_date TEXT;
+ALTER TABLE scans ADD COLUMN detected_date_format TEXT;
+ALTER TABLE scans ADD COLUMN is_verified BOOLEAN DEFAULT 0;
