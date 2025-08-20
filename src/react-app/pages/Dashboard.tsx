@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@getmocha/users-service/react';
 import { useNavigate } from 'react-router';
-import { Camera, FileText, Clock, CheckCircle, LogOut, User, Users } from 'lucide-react';
+import { Camera, FileText, Clock, CheckCircle, LogOut, User, Users, Loader2 } from 'lucide-react';
 import type { Scan } from '@/shared/types';
 import CameraCapture from '@/react-app/components/CameraCapture';
+import { isTestMode } from '@/react-app/testing/testMode';
 
 export default function Dashboard() {
   const { user, logout, isPending } = useAuth();
@@ -14,13 +15,22 @@ export default function Dashboard() {
   const [scanType, setScanType] = useState<'document' | 'can'>('document');
 
   useEffect(() => {
-    if (!isPending && !user) {
+    // In test mode, fake a logged-in user to bypass auth
+    if (isTestMode() && !isPending) {
+      const mockUser = (window as any).__AUTH_USER__;
+      if (!mockUser) {
+        navigate('/');
+        return;
+      }
+    } else if (!isPending && !user) {
       navigate('/');
     }
   }, [user, isPending, navigate]);
 
   useEffect(() => {
-    if (user) {
+    // In test mode, use mock user or actual user
+    const currentUser = isTestMode() ? ((window as any).__AUTH_USER__ || user) : user;
+    if (currentUser) {
       fetchScans();
     }
   }, [user]);
@@ -73,14 +83,15 @@ export default function Dashboard() {
   if (isPending || loading) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
-        <div className="animate-spin">
-          <FileText className="w-8 h-8 text-blue-600" />
-        </div>
+        <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
       </div>
     );
   }
 
-  if (!user) {
+  // In test mode, use mock user or fall back to actual user
+  const currentUser = isTestMode() ? ((window as any).__AUTH_USER__ || user) : user;
+  
+  if (!currentUser) {
     return null;
   }
 
@@ -107,7 +118,7 @@ export default function Dashboard() {
               </button>
               <div className="flex items-center text-sm text-gray-600">
                 <User className="w-4 h-4 mr-2" />
-                {user.email}
+                {currentUser.email}
               </div>
               <button
                 onClick={handleLogout}
@@ -169,6 +180,7 @@ export default function Dashboard() {
           <button
             onClick={startDocumentScan}
             className="inline-flex items-center px-6 py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors shadow-md"
+            data-testid="scan-document"
           >
             <FileText className="w-5 h-5 mr-2" />
             Scan Document
@@ -177,6 +189,7 @@ export default function Dashboard() {
           <button
             onClick={startCanScan}
             className="inline-flex items-center px-6 py-3 bg-amber-600 text-white font-semibold rounded-lg hover:bg-amber-700 transition-colors shadow-md"
+            data-testid="scan-can"
           >
             <Camera className="w-5 h-5 mr-2" />
             Scan Can
@@ -194,6 +207,7 @@ export default function Dashboard() {
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <button
                 onClick={startDocumentScan}
+                data-testid="scan-document"
                 className="inline-flex items-center px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
               >
                 <FileText className="w-4 h-4 mr-2" />
@@ -201,6 +215,7 @@ export default function Dashboard() {
               </button>
               <button
                 onClick={startCanScan}
+                data-testid="scan-can"
                 className="inline-flex items-center px-4 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 transition-colors"
               >
                 <Camera className="w-4 h-4 mr-2" />

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@getmocha/users-service/react';
 import { useNavigate, useParams } from 'react-router';
-import { ArrowLeft, Users, AlertTriangle, CheckCircle, Clock, Play, Pause, User } from 'lucide-react';
+import { ArrowLeft, AlertTriangle, CheckCircle, Clock, Play, Pause, User, Loader2 } from 'lucide-react';
 import type { FormatChange, FormatChangeTask } from '@/shared/types';
 
 export default function TeamDetailPage() {
@@ -118,9 +118,7 @@ export default function TeamDetailPage() {
   if (isPending || loading) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
-        <div className="animate-spin">
-          <Users className="w-8 h-8 text-blue-600" />
-        </div>
+        <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
       </div>
     );
   }

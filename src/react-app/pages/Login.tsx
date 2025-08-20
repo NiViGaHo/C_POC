@@ -1,13 +1,23 @@
 import { useEffect } from 'react';
 import { useAuth } from '@getmocha/users-service/react';
 import { useNavigate } from 'react-router';
-import { Camera, FileText, LogIn, Shield } from 'lucide-react';
+import { Camera, FileText, LogIn, Shield, Loader2 } from 'lucide-react';
+import { isTestMode } from '@/react-app/testing/testMode';
 
 export default function Login() {
   const { user, isPending, redirectToLogin } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
+    // In test mode, fake a logged-in user to bypass auth
+    if (isTestMode() && !isPending) {
+      const mockUser = (window as any).__AUTH_USER__;
+      if (mockUser) {
+        navigate('/dashboard');
+        return;
+      }
+    }
+    
     if (!isPending && user) {
       navigate('/dashboard');
     }
@@ -16,9 +26,7 @@ export default function Login() {
   if (isPending) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-green-50 to-amber-50">
-        <div className="animate-spin">
-          <Camera className="w-8 h-8 text-green-600" />
-        </div>
+        <Loader2 className="w-8 h-8 text-green-600 animate-spin" />
       </div>
     );
   }

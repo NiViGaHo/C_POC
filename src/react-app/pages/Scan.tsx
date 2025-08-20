@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@getmocha/users-service/react';
 import { useNavigate, useParams } from 'react-router';
-import { ArrowLeft, Copy, FileText, Clock, CheckCircle, AlertCircle, Code } from 'lucide-react';
+import { ArrowLeft, Copy, FileText, Clock, CheckCircle, AlertCircle, Code, Loader2, RotateCcw } from 'lucide-react';
 import type { Scan } from '@/shared/types';
 import DateHighlight from '@/react-app/components/DateHighlight';
-import { extractDateFromText } from '@/react-app/utils/dateExtraction';
+import { useScanSession } from '@/react-app/state/scanSession';
+import { isTestMode } from '@/react-app/testing/testMode';
 
 export default function ScanPage() {
   const { user, isPending } = useAuth();
@@ -13,15 +14,33 @@ export default function ScanPage() {
   const [scan, setScan] = useState<Scan | null>(null);
   const [loading, setLoading] = useState(true);
   const [copying, setCopying] = useState<string | null>(null);
+  
+  // Use scan session state
+  const { 
+    ocrText, 
+    ocrConfidence, 
+    candidates, 
+    selected,
+    reset 
+  } = useScanSession();
 
   useEffect(() => {
-    if (!isPending && !user) {
+    // In test mode, fake a logged-in user to bypass auth
+    if (isTestMode() && !isPending) {
+      const mockUser = (window as any).__AUTH_USER__;
+      if (!mockUser) {
+        navigate('/');
+        return;
+      }
+    } else if (!isPending && !user) {
       navigate('/');
     }
   }, [user, isPending, navigate]);
 
   useEffect(() => {
-    if (user && id) {
+    // In test mode, use mock user or actual user
+    const currentUser = isTestMode() ? ((window as any).__AUTH_USER__ || user) : user;
+    if (currentUser && id) {
       fetchScan();
     }
   }, [user, id]);
@@ -55,58 +74,40 @@ export default function ScanPage() {
   const generateJsonPayload = () => {
     if (!scan) return null;
 
-    const extractionResult = scan.extracted_text ? extractDateFromText(scan.extracted_text) : { candidates: [], bestMatch: null };
-    
-    let selectedDate = null;
-    if (scan.detected_date && scan.is_verified) {
-      selectedDate = {
-        iso: scan.detected_date,
-        format: scan.detected_date_format || 'Unknown',
-        type: 'Manual' // Since we don't store the original type, default to Manual
-      };
-    } else if (extractionResult.bestMatch) {
-      const source = extractionResult.bestMatch.source || 'other';
-      let type = 'Other';
-      if (source === 'production') type = 'Production';
-      else if (source === 'expiry(calc)') type = 'Expiry';
-      else if (source === 'can_code') type = 'Can Code';
-      
-      selectedDate = {
-        iso: extractionResult.bestMatch.iso,
-        format: extractionResult.bestMatch.format,
-        type: type
-      };
-    }
-
     return {
-      rawText: scan.extracted_text || '',
-      candidates: extractionResult.candidates.map(candidate => ({
+      rawText: ocrText || scan.extracted_text || '',
+      candidates: candidates.map(candidate => ({
         iso: candidate.iso,
         display: candidate.display,
-        format: candidate.format,
         score: candidate.score,
         snippet: candidate.snippet,
-        source: candidate.source || 'other'
+        type: candidate.type
       })),
-      selected: selectedDate,
+      selected: selected || null,
       meta: {
-        ocrConfidence: scan.confidence_score || 0,
+        ocrConfidence: ocrConfidence || scan.confidence_score || 0,
         source: scan.document_type?.includes('can') ? 'can' : 'sheet'
       }
     };
   };
 
+  const handleReset = () => {
+    reset();
+    navigate('/dashboard');
+  };
+
   if (isPending || loading) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
-        <div className="animate-spin">
-          <FileText className="w-8 h-8 text-blue-600" />
-        </div>
+        <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
       </div>
     );
   }
 
-  if (!user || !scan) {
+  // In test mode, use mock user or fall back to actual user
+  const currentUser = isTestMode() ? ((window as any).__AUTH_USER__ || user) : user;
+  
+  if (!currentUser || !scan) {
     return null;
   }
 
@@ -127,6 +128,14 @@ export default function ScanPage() {
             <h1 className="text-xl font-semibold text-gray-800">
               Scan Results
             </h1>
+            
+            <button
+              onClick={handleReset}
+              className="flex items-center px-4 py-2 text-sm bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors ml-4"
+            >
+              <RotateCcw className="w-4 h-4 mr-2" />
+              Reset & New Scan
+            </button>
           </div>
         </div>
       </header>
@@ -178,9 +187,9 @@ export default function ScanPage() {
           <div className="p-6 border-b border-gray-200">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold text-gray-800">Extracted Text</h3>
-              {scan.extracted_text && (
+              {(ocrText || scan.extracted_text) && (
                 <button
-                  onClick={() => copyToClipboard(scan.extracted_text!, 'text')}
+                  onClick={() => copyToClipboard((ocrText || scan.extracted_text) || '', 'text')}
                   className="flex items-center px-3 py-2 text-sm text-green-600 hover:text-green-700 transition-colors"
                 >
                   <Copy className="w-4 h-4 mr-1" />
@@ -194,9 +203,9 @@ export default function ScanPage() {
                 <Clock className="w-6 h-6 mr-2" />
                 <span>Processing can bottom image... Detecting date...</span>
               </div>
-            ) : scan.extracted_text ? (
+            ) : (ocrText || scan.extracted_text) ? (
               <div className="bg-green-50 rounded-lg p-4 border border-green-200">
-                <DateHighlight text={scan.extracted_text} />
+                <DateHighlight text={(ocrText || scan.extracted_text) || ''} />
               </div>
             ) : (
               <div className="flex items-center justify-center py-8 text-gray-500">
@@ -206,9 +215,9 @@ export default function ScanPage() {
             )}
 
             {/* Metadata */}
-            {scan.confidence_score && (
+            {(ocrConfidence || scan.confidence_score) && (
               <div className="mt-4 flex items-center justify-between text-sm text-gray-600">
-                <span>Confidence Score: {Math.round(scan.confidence_score * 100)}%</span>
+                <span>Confidence Score: {Math.round((ocrConfidence || scan.confidence_score || 0) * 100)}%</span>
                 {scan.document_type && (
                   <span>Document Type: {scan.document_type}</span>
                 )}

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useAuth } from '@getmocha/users-service/react';
 import { useNavigate } from 'react-router';
-import { Scan } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 
 export default function AuthCallback() {
   const { exchangeCodeForSessionToken, user } = useAuth();
@@ -29,9 +29,7 @@ export default function AuthCallback() {
   return (
     <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-green-50 to-amber-50">
       <div className="text-center">
-        <div className="animate-spin mb-4">
-          <Scan className="w-8 h-8 text-green-600 mx-auto" />
-        </div>
+        <Loader2 className="w-8 h-8 text-green-600 mx-auto animate-spin mb-4" />
         <p className="text-lg text-gray-700">Completing authentication...</p>
       </div>
     </div>
