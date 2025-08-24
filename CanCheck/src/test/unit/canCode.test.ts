@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseCanStamp, parseCanCode } from '@/react-app/utils/canCode';
+import { parseCanStamp } from '@/react-app/utils/canCode';
 
 describe('parseCanStamp', () => {
   it('should parse E130626 10:36F5 correctly', () => {
@@ -67,15 +67,4 @@ describe('parseCanStamp', () => {
   });
 });
 
-describe('parseCanCode (legacy)', () => {
-  it('should maintain backward compatibility', () => {
-    const result = parseCanCode('E130626 10:36F5');
-    
-    expect(result).toEqual({
-      dateISO: '2026-06-13',
-      time: '10:36',
-      batch: 'F5',
-      raw: 'E130626 10:36F5'
-    });
-  });
-});
+

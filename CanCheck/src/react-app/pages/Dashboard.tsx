@@ -5,6 +5,7 @@ import { Camera, FileText, Clock, CheckCircle, LogOut, User, Users, Loader2 } fr
 import type { Scan } from '@/shared/types';
 import CameraCapture from '@/react-app/components/CameraCapture';
 import { isTestMode } from '@/react-app/testing/testMode';
+import { DashboardScreen } from '@/react-app/components/screens/DashboardScreen';
 
 export default function Dashboard() {
   const { user, logout, isPending } = useAuth();
@@ -95,6 +96,8 @@ export default function Dashboard() {
     return null;
   }
 
+  const hasMissedRuns = false; // TODO: compute from schedule endpoint
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-green-50 to-amber-50">
       {/* Header */}
@@ -133,50 +136,11 @@ export default function Dashboard() {
       </header>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Welcome Section */}
-        <div className="mb-8">
-          <div className="bg-white rounded-xl p-6 shadow-md border border-green-100 mb-6">
-            <h2 className="text-2xl md:text-3xl font-bold text-gray-800 mb-2">
-              Welcome to CanCheck
-            </h2>
-            <p className="text-lg text-gray-700 mb-4">
-              Production line quality assurance made simple. Scan documents and verify can dates efficiently.
-            </p>
-            
-            {/* Feature highlights */}
-            <div className="grid md:grid-cols-2 gap-4 mt-6">
-              <div className="flex items-center p-3 bg-green-50 rounded-lg border border-green-200">
-                <div className="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center mr-3">
-                  <FileText className="w-4 h-4 text-green-600" />
-                </div>
-                <div>
-                  <h4 className="font-semibold text-gray-800">Document Scanning</h4>
-                  <p className="text-sm text-gray-600">Extract date labels from product documents</p>
-                </div>
-              </div>
-              
-              <div className="flex items-center p-3 bg-amber-50 rounded-lg border border-amber-200">
-                <div className="w-8 h-8 bg-amber-100 rounded-lg flex items-center justify-center mr-3">
-                  <Camera className="w-4 h-4 text-amber-600" />
-                </div>
-                <div>
-                  <h4 className="font-semibold text-gray-800">Can Quality Check</h4>
-                  <p className="text-sm text-gray-600">15-minute QA verification of can dates</p>
-                </div>
-              </div>
-            </div>
-          </div>
-          
-          <h3 className="text-xl font-bold text-gray-800 mb-2">
-            Recent Scans
-          </h3>
-          <p className="text-gray-700">
-            Track your production line scans and quality checks
-          </p>
-        </div>
+        {/* Lovable DashboardScreen with Mocha data */}
+        <DashboardScreen loading={false} hasMissedRuns={hasMissedRuns} />
 
         {/* Action Buttons */}
-        <div className="mb-8 flex flex-col sm:flex-row gap-4">
+        <div className="mb-8 flex flex-col sm:flex-row gap-4 mt-8">
           <button
             onClick={startDocumentScan}
             className="inline-flex items-center px-6 py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors shadow-md"
@@ -195,80 +159,6 @@ export default function Dashboard() {
             Scan Can
           </button>
         </div>
-
-        {/* Scans Grid */}
-        {scans.length === 0 ? (
-          <div className="text-center py-16">
-            <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <FileText className="w-8 h-8 text-gray-400" />
-            </div>
-            <h3 className="text-lg font-medium text-gray-800 mb-2">No scans yet</h3>
-            <p className="text-gray-600 mb-6">Start by scanning a document or can</p>
-            <div className="flex flex-col sm:flex-row gap-3 justify-center">
-              <button
-                onClick={startDocumentScan}
-                data-testid="scan-document"
-                className="inline-flex items-center px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
-              >
-                <FileText className="w-4 h-4 mr-2" />
-                Scan Document
-              </button>
-              <button
-                onClick={startCanScan}
-                data-testid="scan-can"
-                className="inline-flex items-center px-4 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 transition-colors"
-              >
-                <Camera className="w-4 h-4 mr-2" />
-                Scan Can
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {scans.map((scan) => (
-              <div
-                key={scan.id}
-                onClick={() => navigate(`/scan/${scan.id}`)}
-                className="bg-white rounded-xl shadow-md hover:shadow-lg transition-all duration-200 cursor-pointer overflow-hidden group"
-              >
-                <div className="aspect-video bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center">
-                  <FileText className="w-12 h-12 text-gray-400 group-hover:text-gray-600 transition-colors" />
-                </div>
-                
-                <div className="p-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm text-gray-500">
-                      {new Date(scan.created_at).toLocaleDateString()}
-                    </span>
-                    <div className="flex items-center">
-                      {scan.is_processing ? (
-                        <div className="flex items-center text-orange-600">
-                          <Clock className="w-4 h-4 mr-1" />
-                          <span className="text-xs">Processing</span>
-                        </div>
-                      ) : (
-                        <div className="flex items-center text-green-600">
-                          <CheckCircle className="w-4 h-4 mr-1" />
-                          <span className="text-xs">Complete</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  
-                  <p className="text-sm text-gray-700 line-clamp-3">
-                    {scan.extracted_text || 'Processing...'}
-                  </p>
-                  
-                  {scan.confidence_score && (
-                    <div className="mt-2 text-xs text-gray-500">
-                      Confidence: {Math.round(scan.confidence_score * 100)}%
-                    </div>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
 
       {/* Camera Modal */}

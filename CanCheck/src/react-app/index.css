@@ -1,32 +1,169 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+/* Factory QA App Design System - Danish Professional Interface */
+
+@layer base {
+  :root {
+    /* Background & Surface Colors - Mobile Optimized */
+    --bg: 40 8% 95%;             /* #F5F4F2 - Warm beige background */
+    --card: 0 0% 100%;           /* #FFFFFF - Pure white cards */
+    --surface: 35 12% 97%;       /* Subtle beige surface variation */
+    
+    /* Text Colors - WCAG AA Compliant */
+    --text: 160 25% 15%;         /* #1F2D23 - Dark green text */
+    --text-muted: 150 10% 45%;   /* #6B746E - Muted green-gray */
+    --text-subtle: 145 8% 55%;   /* Lighter muted text */
+    
+    /* Brand Colors - Customer Green & Beige */
+    --primary: 158 60% 28%;      /* #1D7A42 - Dark forest green */
+    --primary-hover: 158 65% 24%; /* #16633A - Darker on hover */
+    --primary-foreground: 0 0% 100%; /* White text on green */
+    
+    /* Secondary - Warm Beige Tones */
+    --secondary: 35 25% 88%;     /* #E8E2D8 - Light beige */
+    --secondary-hover: 35 25% 82%; /* Darker beige on hover */
+    --secondary-foreground: 160 25% 15%; /* Dark green text on beige */
+    
+    /* Status Colors - Green-tinted */
+    --success: 145 85% 35%;      /* #0F8B47 - Vibrant green */
+    --success-bg: 145 50% 94%;   /* Light green background */
+    --warning: 35 85% 45%;       /* #CC8B2C - Warm amber */
+    --warning-bg: 35 65% 92%;    /* Light amber background */
+    --danger: 355 75% 48%;       /* #DC2626 - Red (unchanged) */
+    --danger-bg: 355 85% 95%;    /* Light red background */
+    
+    /* Neutral Colors - Beige-tinted */
+    --border: 35 15% 87%;        /* #E1DDD7 - Warm border */
+    --input: 35 15% 87%;         /* Input borders */
+    --muted: 35 20% 94%;         /* #F2EFEB - Warm muted bg */
+    --muted-foreground: 150 15% 42%; /* Muted green text */
+    
+    /* Interactive States */
+    --focus-ring: 158 60% 28%;   /* Green focus rings */
+    --hover-bg: 35 25% 92%;      /* Warm hover backgrounds */
+    
+    /* Mobile-Optimized Shadows */
+    --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.08);
+    --shadow-md: 0 4px 12px 0 rgb(0 0 0 / 0.1);
+    --shadow-lg: 0 8px 24px 0 rgb(0 0 0 / 0.15);
+    
+    /* Mobile-Friendly Radius */
+    --radius-card: 20px;         /* Larger radius for mobile */
+    --radius-control: 16px;      /* Larger control radius */
+    --radius-sm: 12px;           /* Larger small radius */
+    
+    /* Safe Area Insets for Mobile */
+    --safe-bottom: env(safe-area-inset-bottom);
+    --safe-top: env(safe-area-inset-top);
+    
+    /* Mobile Typography Scale */
+    --text-xs: 13px;             /* Slightly larger for mobile */
+    --text-sm: 15px;
+    --text-base: 17px;           /* Better mobile readability */
+    --text-lg: 19px;
+    --text-xl: 22px;
+    --text-2xl: 26px;
+    --text-3xl: 32px;
+    
+    /* Mobile Touch Targets */
+    --touch-target: 48px;        /* Minimum touch target size */
+  }
 }
 
-/* Mobile-first optimizations */
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans;
+    font-feature-settings: "rlig" 1, "calt" 1;
+    /* Mobile optimizations */
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+  
+  h1, h2, h3, h4, h5, h6 {
+    @apply text-foreground;
+  }
+  
+  /* Enhanced focus rings for mobile accessibility */
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [role="button"]:focus-visible,
+  [role="radio"]:focus-visible,
+  [tabindex]:focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2;
+  }
+  
+  /* Mobile-friendly touch targets */
+  button, 
+  [role="button"],
+  [role="radio"],
+  input[type="radio"],
+  input[type="checkbox"] {
+    min-height: var(--touch-target);
+    min-width: var(--touch-target);
+  }
+  
+  /* Ensure keyboard navigation works on mobile */
+  [role="radio"] {
+    @apply cursor-pointer;
+  }
+  
+  /* Smooth transitions optimized for mobile */
+  * {
+    @apply transition-colors duration-150;
+  }
+  
+  /* Mobile scroll improvements */
+  html {
+    scroll-behavior: smooth;
+  }
+  
+  /* Prevent zoom on focus for iOS */
+  input, select, textarea {
+    font-size: max(16px, 1rem);
+  }
+  
+  /* Safe Area Utilities */
+  .pb-safe {
+    padding-bottom: max(var(--safe-bottom), 1rem);
+  }
+  
+  .pt-safe {
+    padding-top: max(var(--safe-top), 0.5rem);
+  }
+  
+  /* Prevent overscroll bounce on mobile */
+  .overscroll-contain {
+    overscroll-behavior-y: contain;
+  }
+}
+
+/* Mobile-first optimizations retained */
 @media (max-width: 640px) {
   body {
-    font-size: 16px; /* Prevents zoom on iOS */
+    font-size: 16px;
     -webkit-text-size-adjust: 100%;
     -webkit-font-smoothing: antialiased;
   }
-  
   input[type="file"] {
-    font-size: 16px; /* Prevents zoom on iOS */
+    font-size: 16px;
   }
 }
 
-/* Touch targets for mobile */
+/* Touch targets utility */
 .touch-target {
   min-height: 44px;
   min-width: 44px;
-}
-
-/* Better mobile scrolling */
-body {
-  -webkit-overflow-scrolling: touch;
-  overscroll-behavior: contain;
 }

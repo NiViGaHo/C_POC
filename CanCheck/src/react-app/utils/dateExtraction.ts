@@ -538,8 +538,10 @@ export function extractDateFromTextLegacy(text: string): DateExtraction | null {
   };
 }
 
-export function formatDateForDisplay(date: string, format: string): string {
-  return `${date} (${format})`;
+import { formatISOToDisplay } from '@/react-app/services/format';
+
+export function formatDateForDisplay(dateISO: string, format: string): string {
+  return formatISOToDisplay(dateISO, format);
 }
 
 export function validateDateFormat(date: string, format: string): boolean {

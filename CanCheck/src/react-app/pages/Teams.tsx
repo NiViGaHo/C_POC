@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@getmocha/users-service/react';
 import { useNavigate } from 'react-router';
 import { ArrowLeft, Users, Plus, Settings, Bell, AlertCircle, Loader2 } from 'lucide-react';
@@ -80,7 +81,7 @@ export default function TeamsPage() {
       }
     } catch (error) {
       console.error('Failed to create team:', error);
-      alert('Failed to create team. Please try again.');
+      toast({ title: 'Failed to create team', description: 'Please try again.', variant: 'destructive' });
     } finally {
       setCreating(false);
     }

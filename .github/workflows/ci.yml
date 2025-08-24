@@ -1,0 +1,29 @@
+name: ci
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+      # First run: no lockfile -> npm install (generates lockfile)
+      - run: npm install
+      - run: npm run build
+      - run: npx playwright install --with-deps
+      - run: npm run test:unit
+      - run: npm run test:e2e
+      # Artifacts on failure help debugging e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-artifacts
+          path: |
+            playwright-report
+            test-results
+            **/*.zip

@@ -1,36 +1,12 @@
 import { useState, useRef, useCallback } from 'react';
 import { Camera, X, RotateCcw, Upload } from 'lucide-react';
+import { Banner } from '@/react-app/components/ui/banner';
 import { createWorker, PSM } from 'tesseract.js';
 import { extractDateFromText, pickBestCandidate } from '@/react-app/utils/dateExtraction';
-import { parseCanCode } from '@/react-app/utils/canCode';
+import { parseCanStamp } from '@/react-app/utils/canCode';
 import { useScanSession, convertDateCandidateToScanCandidate } from '@/react-app/state/scanSession';
 import { isTestMode, getMockOcrText } from '@/react-app/testing/testMode';
-
-// Helper to create toast notifications with test-mode friendly durations
-const createToast = (message: string, type: 'success' | 'error' | 'info' = 'info', duration?: number) => {
-  const defaultDuration = isTestMode() ? 2000 : (type === 'error' ? 5000 : type === 'success' ? 4000 : 3000);
-  const toastDuration = duration ?? defaultDuration;
-  
-  const toast = document.createElement('div');
-  toast.className = `fixed top-4 right-4 px-4 py-2 rounded-lg shadow-lg z-50 text-white ${
-    type === 'success' ? 'bg-green-500' : 
-    type === 'error' ? 'bg-red-500' : 'bg-blue-500'
-  }`;
-  toast.textContent = message;
-  
-  if (type === 'success') {
-    toast.setAttribute('data-testid', 'toast-success');
-  } else if (type === 'error') {
-    toast.setAttribute('data-testid', 'toast-error');
-  }
-  
-  document.body.appendChild(toast);
-  setTimeout(() => {
-    if (document.body.contains(toast)) {
-      document.body.removeChild(toast);
-    }
-  }, toastDuration);
-};
+import { toast } from '@/hooks/use-toast';
 
 interface CameraCaptureProps {
   onCapture: (scanId: number) => void;
@@ -462,7 +438,7 @@ export default function CameraCapture({ onCapture, onClose, scanType }: CameraCa
     });
     
     // Toast notification for OCR start
-    createToast('🚀 Starting OCR processing...', 'info');
+    toast({ title: '🚀 Starting OCR processing...', duration: isTestMode() ? 1500 : undefined });
     
     try {
       let imageToProcess = fileInputRef.current.files[0];
@@ -577,7 +553,7 @@ Batch: ABC123`;
           detectedDateFormat = bestMatch.format;
         }
       } else if (scanType === 'can') {
-        const canCodeResult = parseCanCode(text);
+        const canCodeResult = parseCanStamp(text);
         console.log('Parsed can code result:', canCodeResult);
         
         // Also extract regular date patterns for cans
@@ -586,22 +562,12 @@ Batch: ABC123`;
         setCandidates(candidates);
         
         if (canCodeResult && canCodeResult.dateISO) {
-          // Format ISO date (YYYY-MM-DD) to DD.MM.YY
-          const isoDate = new Date(canCodeResult.dateISO);
-          const day = isoDate.getDate().toString().padStart(2, '0');
-          const month = (isoDate.getMonth() + 1).toString().padStart(2, '0');
-          const year = isoDate.getFullYear().toString().slice(-2);
-          
-          detectedDate = `${day}.${month}.${year}`;
-          detectedDateFormat = 'DD.MM.YY';
-          
-          // Include can metadata if available
-          if (canCodeResult.time || canCodeResult.batch) {
-            canMeta = {
-              time: canCodeResult.time || null,
-              batch: canCodeResult.batch || null
-            };
-          }
+          detectedDate = canCodeResult.dateISO;
+          detectedDateFormat = 'YYYY-MM-DD';
+          canMeta = {
+            time: canCodeResult.time || null,
+            batch: canCodeResult.batch || null
+          };
         }
       }
       
@@ -641,7 +607,7 @@ Batch: ABC123`;
         });
         
         // Toast notification for OCR success
-        createToast(`✅ OCR completed! Scan ID: ${result.scan_id}`, 'success');
+        toast({ title: `✅ OCR completed! Scan ID: ${result.scan_id}`, duration: isTestMode() ? 1500 : undefined });
         
         onCapture(result.scan_id);
       } else {
@@ -661,14 +627,12 @@ Batch: ABC123`;
       });
       
       // Toast notification for OCR error
-      createToast(`❌ OCR failed: ${errorMessage}`, 'error');
+      toast({ title: `❌ OCR failed: ${errorMessage}`, variant: 'destructive', duration: isTestMode() ? 1500 : undefined });
       
       console.error('Upload failed:', error);
       
-      // In test mode, use toast only; otherwise show alert
-      if (!isTestMode()) {
-        alert('Failed to process the image. Please try again.');
-      }
+      // Use non-blocking toast
+      toast({ title: 'Failed to process the image. Please try again.', variant: 'destructive', duration: isTestMode() ? 1500 : undefined });
     } finally {
       setIsUploading(false);
     }
@@ -683,23 +647,23 @@ Batch: ABC123`;
   }, [setImageUrl]);
 
   return (
-    <div className="fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-lg bg-white rounded-2xl overflow-hidden shadow-2xl">
+    <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+      <div className="w-full max-w-sm sm:max-w-2xl bg-card rounded-card overflow-hidden shadow-2xl border border-border">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-gray-200">
-          <h3 className="text-lg font-semibold text-gray-900">
-            {scanType === 'document' ? 'Scan Document' : 'QA Check - Can Bottom'}
+        <div className="flex items-center justify-between p-md border-b border-border">
+          <h3 className="text-lg font-semibold text-foreground">
+            {scanType === 'document' ? 'Scan dokument' : 'Scan dåse'}
           </h3>
           <button
             onClick={onClose}
-            className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+            className="p-2 hover:bg-muted rounded-control transition-colors"
           >
-            <X className="w-5 h-5 text-gray-600" />
+            <X className="w-5 h-5 text-muted-foreground" />
           </button>
         </div>
 
         {/* Camera/Preview Area */}
-        <div className="aspect-square bg-gray-100 relative overflow-hidden">
+        <div className="aspect-[4/3] bg-muted relative overflow-hidden m-md rounded-lg border border-border">
           {capturedImage ? (
             <div className="relative w-full h-full">
               <img
@@ -722,7 +686,7 @@ Batch: ABC123`;
                   className={`px-2 py-1 rounded text-xs transition-colors ${
                     (manualOcrMode || detectedOcrMode) === 'sheet'
                       ? 'bg-blue-600 text-white'
-                      : 'bg-white/80 text-gray-700 hover:bg-white'
+                      : 'bg-white/80 text-foreground hover:bg-white'
                   }`}
                 >
                   Sheet
@@ -732,7 +696,7 @@ Batch: ABC123`;
                   className={`px-2 py-1 rounded text-xs transition-colors ${
                     (manualOcrMode || detectedOcrMode) === 'stamp'
                       ? 'bg-orange-600 text-white'
-                      : 'bg-white/80 text-gray-700 hover:bg-white'
+                      : 'bg-white/80 text-foreground hover:bg-white'
                   }`}
                 >
                   Stamp
@@ -740,28 +704,25 @@ Batch: ABC123`;
               </div>
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center h-full text-gray-500">
-              <Camera className="w-16 h-16 mb-4 text-gray-400" />
-              <p className="text-lg font-medium mb-2">
-                {scanType === 'document' ? 'Take a photo of the document' : 'Take a photo of the can bottom'}
+            <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
+              <Camera className="w-12 h-12 mb-2 opacity-50" />
+              <p className="text-sm font-medium mb-1">
+                {scanType === 'document' ? 'Placér dokumentet i rammen' : 'Placér dåsen i rammen'}
               </p>
-              <p className="text-sm text-center px-4">
-                {scanType === 'document' 
-                  ? 'Make sure the date information is well-lit and clearly visible for accurate reading'
-                  : 'Make sure the date label is well-lit and clearly visible for accurate reading'
-                }
+              <p className="text-xs text-center px-4">
+                Sørg for god belysning for præcise resultater
               </p>
             </div>
           )}
         </div>
 
         {/* Controls */}
-        <div className="p-4 space-y-4">
+        <div className="p-md space-y-md">
           {!capturedImage ? (
             <div className="space-y-3">
               <button
                 onClick={() => fileInputRef.current?.click()}
-                className="w-full flex items-center justify-center px-4 py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors touch-target"
+                className="w-full flex items-center justify-center px-lg py-md bg-primary text-primary-foreground font-semibold rounded-control hover:bg-primary-hover transition-colors touch-target"
                 data-testid="btn-choose-photo"
               >
                 <Camera className="w-5 h-5 mr-2" />
@@ -777,7 +738,7 @@ Batch: ABC123`;
                 className="hidden"
               />
               
-              <div className="text-xs text-gray-500 text-center space-y-1">
+              <div className="text-xs text-muted-foreground text-center space-y-1">
                 <p>
                   {scanType === 'document' 
                     ? 'Tip: Ensure the document is flat and well-lit for best date detection'
@@ -805,11 +766,11 @@ Batch: ABC123`;
               </div>
             </div>
           ) : (
-            <div className="flex gap-3">
+            <div className="flex gap-md">
               <button
                 onClick={retakePhoto}
-                className="flex-1 flex items-center justify-center px-4 py-3 border border-gray-300 text-gray-700 font-semibold rounded-lg hover:bg-gray-50 transition-colors"
-                data-testid="btn-retake"
+                className="flex-1 flex items-center justify-center px-lg py-md border border-border text-foreground font-semibold rounded-control hover:bg-muted transition-colors"
+                data-testid="retake-photo-button"
               >
                 <RotateCcw className="w-5 h-5 mr-2" />
                 Retake
@@ -818,8 +779,8 @@ Batch: ABC123`;
               <button
                 onClick={handleUpload}
                 disabled={isUploading}
-                className="flex-1 flex items-center justify-center px-4 py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                data-testid="btn-process-image"
+                className="flex-1 flex items-center justify-center px-lg py-md bg-primary text-primary-foreground font-semibold rounded-control hover:bg-primary-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                data-testid="process-image-button"
               >
                 {isUploading ? (
                   <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" />
@@ -828,6 +789,17 @@ Batch: ABC123`;
                 )}
                 {isUploading ? 'Processing...' : 'Process Image'}
               </button>
+            </div>
+          )}
+
+          {/* Low confidence hint */}
+          {scanType === 'can' && (
+            <div className="pt-md">
+              {((ocrConfidence || 0) < 0.4) || ((ocrText || '').length < 4) ? (
+                <Banner variant="info" className="text-sm">
+                  <strong>Tip:</strong> Drej dåsen, øg lysstyrke, og prøv igen for mere præcise resultater.
+                </Banner>
+              ) : null}
             </div>
           )}
         </div>

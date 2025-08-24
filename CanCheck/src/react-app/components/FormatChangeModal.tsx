@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react';
+import { toast } from '@/hooks/use-toast';
+import { isTestMode } from '@/react-app/testing/testMode';
 import { AlertTriangle, X, Users } from 'lucide-react';
 import type { Team } from '@/shared/types';
 
@@ -70,7 +72,7 @@ export default function FormatChangeModal({ isOpen, onClose, formatData }: Forma
       }
     } catch (error) {
       console.error('Failed to initiate format change:', error);
-      alert('Failed to initiate format change. Please try again.');
+      toast({ title: 'Failed to initiate format change. Please try again.', variant: 'destructive', duration: isTestMode() ? 1500 : undefined });
     } finally {
       setInitiating(false);
     }

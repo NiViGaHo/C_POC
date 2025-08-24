@@ -37,7 +37,7 @@ test.describe('Scan Flows', () => {
     // Choose photo and process image (test mode skips real OCR)
     await page.getByTestId('btn-choose-photo').click();
     await expect(page.locator('img[alt="Captured document"]')).toBeVisible();
-    await page.getByTestId('btn-process-image').click();
+    await page.getByTestId('process-image-button').click();
 
     // Wait for verify page to load
     await page.waitForURL('**/verify/*');
@@ -47,14 +47,14 @@ test.describe('Scan Flows', () => {
     await expect(page.getByText('Udløbsdatoer (Beregnet)')).toBeVisible();
     
     // Select expiry candidate and verify format is DD.MM.YY
-    const expiryCandidates = page.getByTestId('card-candidate').filter({ hasText: /2026-06-1[23]/ });
+    const expiryCandidates = page.getByTestId('candidate-card').filter({ hasText: /2026-06-1[23]/ });
     await expiryCandidates.first().click();
     
     // Should show DD.MM.YY format in preview
     await expect(page.getByText(/1[23]\.06\.26/)).toBeVisible();
 
     // Click verify
-    await page.getByTestId('btn-verify').click();
+    await page.getByTestId('confirm-date-button').click();
     
     // Assert landing shows result
     await expect(page).toHaveURL(/\/(result|verify)/);
@@ -73,19 +73,19 @@ test.describe('Scan Flows', () => {
     // Choose photo and process image
     await page.getByTestId('btn-choose-photo').click();
     await expect(page.locator('img[alt="Captured document"]')).toBeVisible();
-    await page.getByTestId('btn-process-image').click();
+    await page.getByTestId('process-image-button').click();
 
     // Wait for verify page to load
     await page.waitForURL('**/verify/*');
     await page.waitForFunction(() => (window as any).__SCAN_LOADED__ === true, {}, { timeout: 10000 });
 
     // Expect can_code candidate with ISO 2026-06-13 and formatted 13.06.26
-    await expect(page.getByText('Can Code')).toBeVisible();
+    // Lovable UI uses localized labels; rely on candidate content instead
     await expect(page.getByText('2026-06-13')).toBeVisible();
     await expect(page.getByText('13.06.26')).toBeVisible();
 
     // Click verify (can candidate should be auto-selected)
-    await page.getByTestId('btn-verify').click();
+    await page.getByTestId('confirm-date-button').click();
     
     // Assert result
     await expect(page).toHaveURL(/\/(result|verify)/);
@@ -104,7 +104,7 @@ test.describe('Scan Flows', () => {
     // Choose photo and process image
     await page.getByTestId('btn-choose-photo').click();
     await expect(page.locator('img[alt="Captured document"]')).toBeVisible();
-    await page.getByTestId('btn-process-image').click();
+    await page.getByTestId('process-image-button').click();
 
     // Wait for verify page to load
     await page.waitForURL('**/verify/*');
@@ -112,18 +112,19 @@ test.describe('Scan Flows', () => {
 
     // Expect zero candidates and manual entry panel auto-expanded
     await expect(page.getByText('Ingen datokandidater fundet')).toBeVisible();
-    await expect(page.getByTestId('input-manual-date')).toBeVisible();
+    await expect(page.getByTestId('manual-date-input')).toBeVisible();
 
     // Type date and pick format
-    await page.getByTestId('input-manual-date').fill('19.08.2025');
-    await page.getByTestId('select-format').selectOption('DD.MM.YYYY');
+    await page.getByTestId('manual-date-input').fill('19.08.2025');
+    await page.getByTestId('format-selector').click();
+    await page.getByRole('option', { name: 'DD.MM.YYYY' }).click();
 
     // Verify live preview
     await expect(page.getByText('2025-08-19')).toBeVisible(); // ISO
     await expect(page.getByText('19.08.2025')).toBeVisible(); // Formatted
 
     // Click verify
-    await page.getByTestId('btn-verify').click();
+    await page.getByTestId('confirm-date-button').click();
     
     // Assert result payload correct
     await expect(page).toHaveURL(/\/(result|verify)/);

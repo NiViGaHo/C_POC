@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@getmocha/users-service/react';
 import { useNavigate, useParams } from 'react-router';
 import { ArrowLeft, AlertTriangle, CheckCircle, Clock, Play, Pause, User, Loader2 } from 'lucide-react';
@@ -70,7 +71,7 @@ export default function TeamDetailPage() {
       }
     } catch (error) {
       console.error('Failed to update task:', error);
-      alert('Failed to update task. Please try again.');
+      toast({ title: 'Failed to update task', description: 'Please try again.', variant: 'destructive' });
     }
   };
 

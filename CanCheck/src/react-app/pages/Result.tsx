@@ -3,23 +3,11 @@ import { useAuth } from '@getmocha/users-service/react';
 import { useNavigate } from 'react-router';
 import { ArrowLeft, Copy, FileText, CheckCircle, RotateCcw, Calendar, Clock, Package } from 'lucide-react';
 import { useScanSession } from '@/react-app/state/scanSession';
+import { toast } from '@/hooks/use-toast';
 import { isTestMode } from '@/react-app/testing/testMode';
 
-// Helper to create toast notifications with test-mode friendly durations
-const createToast = (message: string, type: 'success' | 'error' = 'success') => {
-  const duration = isTestMode() ? 2000 : 3000;
-  
-  const toast = document.createElement('div');
-  toast.className = `fixed top-4 right-4 px-4 py-2 rounded-lg shadow-lg z-50 text-white ${
-    type === 'success' ? 'bg-green-500' : 'bg-red-500'
-  }`;
-  toast.textContent = message;
-  document.body.appendChild(toast);
-  setTimeout(() => {
-    if (document.body.contains(toast)) {
-      document.body.removeChild(toast);
-    }
-  }, duration);
+const showToast = (message: string, type: 'success' | 'error' = 'success') => {
+  toast({ title: message, variant: type === 'error' ? 'destructive' : undefined });
 };
 
 export default function ResultPage() {
@@ -61,8 +49,7 @@ export default function ResultPage() {
     }
   }, [selected, isPending, navigate]);
 
-  // Show toast message (using helper function)
-  const showToast = createToast;
+  // showToast available
 
   const copyToClipboard = async (text: string, type: string) => {
     try {
