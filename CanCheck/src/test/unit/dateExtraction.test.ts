@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { extractDateFromText, pickBestCandidate, detectFormatHint } from '@/react-app/utils/dateExtraction';
+import { extractDateFromText, pickBestCandidate, detectFormatHint, type DateCandidate } from '@/react-app/utils/dateExtraction';
 
 describe('extractDateFromText', () => {
   it('should extract production and expiry dates from production sheet', () => {
@@ -125,7 +125,7 @@ Another date: 31.12.2025
 
 describe('pickBestCandidate', () => {
   it('should return the highest scoring candidate', () => {
-    const candidates = [
+    const candidates: DateCandidate[] = [
       { id: '1', iso: '2025-01-01', display: '01.01.2025', score: 0.7, type: 'other', snippet: '', format: 'DD.MM.YYYY' },
       { id: '2', iso: '2025-01-02', display: '02.01.2025', score: 0.9, type: 'production', snippet: '', format: 'DD.MM.YYYY' },
       { id: '3', iso: '2025-01-03', display: '03.01.2025', score: 0.5, type: 'other', snippet: '', format: 'DD.MM.YYYY' },
