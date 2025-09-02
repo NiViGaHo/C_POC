@@ -1,5 +1,7 @@
 import type { DateExtraction } from '@/shared/types';
 import { parseCanStamp } from './canCode';
+import { dateRules } from '@/react-app/config/dateRules';
+import { formatISOToDisplay } from '@/react-app/services/format';
 
 export interface DateCandidate {
   id: string;            // Unique identifier for this candidate
@@ -340,33 +342,64 @@ function extractCanStampCandidates(text: string): DateCandidate[] {
   // Split text into potential segments for can stamp detection
   const words = text.split(/\s+/);
   
+  // Also look for patterns that might be split across words (time and batch)
+  const fullText = text.replace(/\s+/g, ' ').trim();
+  
   for (let i = 0; i < words.length; i++) {
     const word = words[i];
     
-    // Look for 6-digit blocks possibly with prefix/suffix
-    if (/[A-Z]*\d{6}/.test(word)) {
-      const canStampResult = parseCanStamp(word);
+    // Look for 6-digit blocks possibly with E/P prefix/suffix
+    if (/[EP]?\d{6}[EP]?/.test(word) || /\d{6}/.test(word)) {
+      // Try parsing just the word first
+      let canStampResult = parseCanStamp(word);
+      
+      // If that doesn't work or doesn't have time/batch, try with next 1-2 words
+      if (canStampResult && !canStampResult.time && i + 1 < words.length) {
+        const wordWithNext = `${word} ${words[i + 1]}`;
+        const resultWithNext = parseCanStamp(wordWithNext);
+        if (resultWithNext && resultWithNext.dateISO) {
+          canStampResult = resultWithNext;
+          
+          // Try with one more word if still no batch
+          if (!canStampResult.batch && i + 2 < words.length) {
+            const wordWithNext2 = `${word} ${words[i + 1]} ${words[i + 2]}`;
+            const resultWithNext2 = parseCanStamp(wordWithNext2);
+            if (resultWithNext2 && resultWithNext2.dateISO) {
+              canStampResult = resultWithNext2;
+            }
+          }
+        }
+      }
       
       if (canStampResult && canStampResult.dateISO) {
+        // Determine source and score based on kind and explicit letter
+        const source = canStampResult.kind === 'production' ? 'production' : 'expiry(print)';
+        const score = canStampResult.hadExplicitLetter ? 0.92 : 0.86; // prefer E/P labeled
+        
         const candidate: DateCandidate = {
-          id: `can_stamp_${i}_${canStampResult.dateISO}`,
+          id: `can:${canStampResult.dateISO}:${canStampResult.kind}:${canStampResult.label ?? 'NA'}`,
           iso: canStampResult.dateISO,
-          display: canStampResult.raw,
-          score: 0.85, // High confidence for recognized can stamps
-          type: 'can',
-          snippet: word,
-          format: 'Can Stamp',
-          source: 'can_code'
+          display: formatISOToDisplay(canStampResult.dateISO, dateRules.defaultPrintFormat),
+          score: score,
+          type: 'can', // keep if your UI needs the 'can' type tag
+          snippet: canStampResult.raw,
+          format: dateRules.defaultPrintFormat,
+          source: source,
+          time: canStampResult.time ?? undefined,
+          batch: canStampResult.batch ?? undefined
         };
         
         candidates.push(candidate);
         console.log('Found can stamp candidate:', candidate);
         
-        // Note: time/batch metadata should be surfaced separately in UI
+        // Log metadata for debugging
         if (canStampResult.time || canStampResult.batch) {
           console.log('Can stamp metadata:', { 
             time: canStampResult.time, 
-            batch: canStampResult.batch 
+            batch: canStampResult.batch,
+            label: canStampResult.label,
+            kind: canStampResult.kind,
+            hadExplicitLetter: canStampResult.hadExplicitLetter
           });
         }
       }
@@ -537,8 +570,6 @@ export function extractDateFromTextLegacy(text: string): DateExtraction | null {
     confidence: bestMatch.score
   };
 }
-
-import { formatISOToDisplay } from '@/react-app/services/format';
 
 export function formatDateForDisplay(dateISO: string, format: string): string {
   return formatISOToDisplay(dateISO, format);

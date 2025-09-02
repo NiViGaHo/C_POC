@@ -1,7 +1,5 @@
 name: ci
-on:
-  push:
-  pull_request:
+on: [push, pull_request]
 
 jobs:
   build-and-test:
@@ -11,14 +9,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: 'npm'
-      # First run: no lockfile -> npm install (generates lockfile)
+          # no cache until lockfile exists
       - run: npm install
       - run: npm run build
-      - run: npx playwright install --with-deps
+      - run: npx -y @playwright/test@latest install --with-deps
       - run: npm run test:unit
       - run: npm run test:e2e
-      # Artifacts on failure help debugging e2e
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -26,4 +22,5 @@ jobs:
           path: |
             playwright-report
             test-results
-            **/*.zip
+
+# After the first green run, you can add `cache: 'npm'` and switch to `npm ci`.

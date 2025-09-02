@@ -1,3 +1,5 @@
+import { dateRules } from '@/react-app/config/dateRules';
+
 export interface CanCodeResult {
   dateISO: string;
   time?: string;
@@ -53,6 +55,9 @@ export interface CanStampResult {
   time: string | null;
   batch: string | null;
   raw: string;
+  label?: 'E' | 'P' | null;
+  kind: 'expiry' | 'production';
+  hadExplicitLetter: boolean;
 }
 
 function isValidDateForStamp(year: number, month: number, day: number): boolean {
@@ -99,33 +104,103 @@ function convertYearForStamp(yy: number): number {
 
 /**
  * Parse can stamp with Danish heuristics
- * Pattern: optional prefix [A-Z]+, then 6 digits, optional whitespace, optional HH:MM, optional whitespace/alnum batch
+ * Pattern: optional E/P prefix/suffix, then 6 digits, optional whitespace, optional HH:MM, optional whitespace/alnum batch
  * Examples:
- * - "E130626 10:36F5" => { dateISO: "2026-06-13", time: "10:36", batch: "F5", raw: "E130626 10:36F5" }
- * - "L241231" => { dateISO: "2024-12-31", time: null, batch: null, raw: "L241231" }
- * - "X990231" => { dateISO: null, time: null, batch: null, raw: "X990231" } (invalid Feb 31)
+ * - "E130626 10:36F5" => { dateISO: "2026-06-13", time: "10:36", batch: "F5", raw: "E130626 10:36F5", label: "E", kind: "expiry", hadExplicitLetter: true }
+ * - "P241231" => { dateISO: "2024-12-31", time: null, batch: null, raw: "P241231", label: "P", kind: "production", hadExplicitLetter: true }
+ * - "130626" => { dateISO: "2026-06-13", time: null, batch: null, raw: "130626", label: null, kind: "expiry", hadExplicitLetter: false }
  */
 export function parseCanStamp(input: string): CanStampResult | null {
   if (!input || typeof input !== 'string') {
     return null;
   }
 
+  // Use dateRules for default kind
+  const defaultKind: 'expiry' | 'production' = dateRules.canDefaultKind;
+
   const trimmedInput = input.trim();
   
-  // Pattern: optional prefix [A-Z]+, 6 digits, optional space + time HH:MM, optional batch code
-  const pattern = /^([A-Z]+)?(\d{6})(?:\s+(\d{1,2}):(\d{2}))?(?:\s*([A-Z0-9]+))?$/;
-  const match = trimmedInput.match(pattern);
+  let label: 'E' | 'P' | null = null;
+  let kind: 'expiry' | 'production' = defaultKind;
+  let hadExplicitLetter = false;
+  let dateDigits = '';
+  let timeAndBatchPart = '';
   
-  if (!match) {
-    return {
-      dateISO: null,
-      time: null,
-      batch: null,
-      raw: trimmedInput
-    };
+  // Try patterns for E/P letters
+  // Leading letter: ^([EP])(\d{6})(.*)$
+  const leadingMatch = trimmedInput.match(/^([EP])(\d{6})(.*)$/);
+  if (leadingMatch) {
+    label = leadingMatch[1] as 'E' | 'P';
+    dateDigits = leadingMatch[2];
+    timeAndBatchPart = leadingMatch[3];
+    kind = label === 'E' ? 'expiry' : 'production';
+    hadExplicitLetter = true;
+  } else {
+    // Trailing letter: ^(\d{6})([EP])(.*)$
+    const trailingMatch = trimmedInput.match(/^(\d{6})([EP])(.*)$/);
+    if (trailingMatch) {
+      dateDigits = trailingMatch[1];
+      label = trailingMatch[2] as 'E' | 'P';
+      timeAndBatchPart = trailingMatch[3];
+      kind = label === 'E' ? 'expiry' : 'production';
+      hadExplicitLetter = true;
+    } else {
+      // Bare 6 digits: ^(\d{6})(.*)$
+      const bareMatch = trimmedInput.match(/^(\d{6})(.*)$/);
+      if (bareMatch) {
+        dateDigits = bareMatch[1];
+        timeAndBatchPart = bareMatch[2];
+        label = null;
+        kind = defaultKind;
+        hadExplicitLetter = false;
+      }
+    }
   }
   
-  const [, _prefix, dateDigits, hours, minutes, batchCode] = match;
+  // If no pattern matched, try legacy pattern for backward compatibility
+  if (!dateDigits) {
+    const legacyPattern = /^([A-Z]+)?(\d{6})(.*)$/;
+    const legacyMatch = trimmedInput.match(legacyPattern);
+    
+    if (!legacyMatch) {
+      return {
+        dateISO: null,
+        time: null,
+        batch: null,
+        raw: trimmedInput,
+        label: null,
+        kind: defaultKind,
+        hadExplicitLetter: false
+      };
+    }
+    
+    dateDigits = legacyMatch[2];
+    timeAndBatchPart = legacyMatch[3];
+    label = null;
+    kind = defaultKind;
+    hadExplicitLetter = false;
+  }
+  
+  // Parse time and batch from the remaining part
+  let hours: string | undefined;
+  let minutes: string | undefined;
+  let batchCode: string | undefined;
+  
+  const timeAndBatchPattern = /^\s*(\d{1,2}):(\d{2})(?:\s*([A-Z0-9]+))?/;
+  const timeAndBatchMatch = timeAndBatchPart.match(timeAndBatchPattern);
+  
+  if (timeAndBatchMatch) {
+    hours = timeAndBatchMatch[1];
+    minutes = timeAndBatchMatch[2];
+    batchCode = timeAndBatchMatch[3];
+  } else {
+    // Try just batch code without time
+    const batchOnlyPattern = /^\s*([A-Z0-9]+)$/;
+    const batchOnlyMatch = timeAndBatchPart.match(batchOnlyPattern);
+    if (batchOnlyMatch) {
+      batchCode = batchOnlyMatch[1];
+    }
+  }
   
   // Extract the 6-digit components
   const first2 = parseInt(dateDigits.slice(0, 2), 10);
@@ -217,7 +292,10 @@ export function parseCanStamp(input: string): CanStampResult | null {
     dateISO,
     time,
     batch,
-    raw: trimmedInput
+    raw: trimmedInput,
+    label,
+    kind,
+    hadExplicitLetter
   };
 }
 
@@ -232,7 +310,10 @@ export function runCanStampTests(): boolean {
         dateISO: '2026-06-13',
         time: '10:36',
         batch: 'F5',
-        raw: 'E130626 10:36F5'
+        raw: 'E130626 10:36F5',
+        label: 'E',
+        kind: 'expiry',
+        hadExplicitLetter: true
       }
     },
     {
@@ -241,7 +322,10 @@ export function runCanStampTests(): boolean {
         dateISO: '2024-12-31',
         time: null,
         batch: null,
-        raw: 'L241231'
+        raw: 'L241231',
+        label: null,
+        kind: 'expiry',
+        hadExplicitLetter: false
       }
     },
     {
@@ -250,7 +334,10 @@ export function runCanStampTests(): boolean {
         dateISO: null,
         time: null,
         batch: null,
-        raw: 'X990231'
+        raw: 'X990231',
+        label: null,
+        kind: 'expiry',
+        hadExplicitLetter: false
       }
     },
     {
@@ -259,7 +346,10 @@ export function runCanStampTests(): boolean {
         dateISO: '2025-01-01',
         time: null,
         batch: null,
-        raw: '010125'
+        raw: '010125',
+        label: null,
+        kind: 'expiry',
+        hadExplicitLetter: false
       }
     },
     {
@@ -268,7 +358,10 @@ export function runCanStampTests(): boolean {
         dateISO: '1975-01-15',
         time: null,
         batch: null,
-        raw: '250115'
+        raw: '250115',
+        label: null,
+        kind: 'expiry',
+        hadExplicitLetter: false
       }
     },
     {
@@ -277,7 +370,10 @@ export function runCanStampTests(): boolean {
         dateISO: '2049-12-31',
         time: '23:59',
         batch: 'ABC123',
-        raw: 'A491231 23:59ABC123'
+        raw: 'A491231 23:59ABC123',
+        label: null,
+        kind: 'expiry',
+        hadExplicitLetter: false
       }
     }
   ];
@@ -296,7 +392,10 @@ export function runCanStampTests(): boolean {
     if (result.dateISO !== test.expected.dateISO ||
         result.time !== test.expected.time ||
         result.batch !== test.expected.batch ||
-        result.raw !== test.expected.raw) {
+        result.raw !== test.expected.raw ||
+        result.label !== test.expected.label ||
+        result.kind !== test.expected.kind ||
+        result.hadExplicitLetter !== test.expected.hadExplicitLetter) {
       console.error(`Test failed: ${test.input}`);
       console.error('Expected:', test.expected);
       console.error('Got:', result);

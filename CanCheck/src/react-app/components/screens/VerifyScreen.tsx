@@ -20,6 +20,38 @@ export interface VerifyScreenProps {
   onUpsertReferenceFormat?: (format: string) => Promise<void>;
 }
 
+// Group candidates by type/source for better UI organization
+function groupCandidatesByType(candidates: DateCandidate[]): {
+  expiry: DateCandidate[];
+  production: DateCandidate[];
+  canCodes: DateCandidate[];
+  other: DateCandidate[];
+} {
+  const groups = {
+    expiry: [] as DateCandidate[],
+    production: [] as DateCandidate[],
+    canCodes: [] as DateCandidate[],
+    other: [] as DateCandidate[]
+  };
+
+  candidates.forEach(candidate => {
+    const type = candidate.type || '';
+    
+    // Group expiry(print) candidates with expiry
+    if (type.includes('expiry') || type === 'expiry(print)') {
+      groups.expiry.push(candidate);
+    } else if (type === 'production') {
+      groups.production.push(candidate);
+    } else if (type.includes('can') || type === 'can_code') {
+      groups.canCodes.push(candidate);
+    } else {
+      groups.other.push(candidate);
+    }
+  });
+
+  return groups;
+}
+
 export const VerifyScreen: React.FC<VerifyScreenProps> = ({
   extractedText = '',
   candidates = [],
@@ -34,7 +66,11 @@ export const VerifyScreen: React.FC<VerifyScreenProps> = ({
   const [format, setFormat] = useState<string>(expectedFormat);
   const [manualDate, setManualDate] = useState<string>('');
 
-  const anyExpiry = useMemo(() => candidates.some(c => (c.type || '').includes('expiry')), [candidates]);
+  const candidateGroups = useMemo(() => groupCandidatesByType(candidates), [candidates]);
+  const hasAnyExpiry = useMemo(() => candidateGroups.expiry.length > 0, [candidateGroups]);
+  const hasAnyProduction = useMemo(() => candidateGroups.production.length > 0, [candidateGroups]);
+  const hasAnyCanCodes = useMemo(() => candidateGroups.canCodes.length > 0, [candidateGroups]);
+  const hasAnyOther = useMemo(() => candidateGroups.other.length > 0, [candidateGroups]);
 
   const selected = useMemo(() => candidates.find(c => c.id === selectedId) || null, [candidates, selectedId]);
 
@@ -53,31 +89,116 @@ export const VerifyScreen: React.FC<VerifyScreenProps> = ({
         <div>Loading…</div>
       ) : (
         <div className="space-y-6">
-          {anyExpiry && (
-            <h2 className="text-sm font-semibold text-gray-600">Udløbsdatoer (Beregnet)</h2>
-          )}
-
-          {/* Candidates list */}
+          {/* Grouped candidates display */}
           {candidates.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {candidates.map((c) => {
-                const formatted = formatISOToDisplay(c.iso, format);
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    className={`text-left p-4 border rounded-lg ${selectedId === c.id ? 'border-blue-500 ring-2 ring-blue-200' : 'border-gray-200'}`}
-                    onClick={() => setSelectedId(c.id)}
-                    data-testid="candidate-card"
-                  >
-                    <div className="text-sm text-gray-500">ISO: {c.iso}</div>
-                    <div className="text-lg font-semibold">{formatted || c.display || c.iso}</div>
-                    {typeof c.confidence === 'number' && (
-                      <div className="text-xs text-gray-500">Confidence: {c.confidence}%</div>
-                    )}
-                  </button>
-                );
-              })}
+            <div className="space-y-6">
+              {/* Expiry section */}
+              {hasAnyExpiry && (
+                <div>
+                  <h2 className="text-sm font-semibold text-gray-600 mb-3">Udløbsdatoer</h2>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {candidateGroups.expiry.map((c) => {
+                      const formatted = formatISOToDisplay(c.iso, format);
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          className={`text-left p-4 border rounded-lg ${selectedId === c.id ? 'border-blue-500 ring-2 ring-blue-200' : 'border-gray-200'}`}
+                          onClick={() => setSelectedId(c.id)}
+                          data-testid="candidate-card"
+                        >
+                          <div className="text-sm text-gray-500">ISO: {c.iso}</div>
+                          <div className="text-lg font-semibold">{formatted || c.display || c.iso}</div>
+                          {typeof c.confidence === 'number' && (
+                            <div className="text-xs text-gray-500">Confidence: {c.confidence}%</div>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Production section */}
+              {hasAnyProduction && (
+                <div>
+                  <h2 className="text-sm font-semibold text-gray-600 mb-3">Produktionsdatoer</h2>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {candidateGroups.production.map((c) => {
+                      const formatted = formatISOToDisplay(c.iso, format);
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          className={`text-left p-4 border rounded-lg ${selectedId === c.id ? 'border-blue-500 ring-2 ring-blue-200' : 'border-gray-200'}`}
+                          onClick={() => setSelectedId(c.id)}
+                          data-testid="candidate-card"
+                        >
+                          <div className="text-sm text-gray-500">ISO: {c.iso}</div>
+                          <div className="text-lg font-semibold">{formatted || c.display || c.iso}</div>
+                          {typeof c.confidence === 'number' && (
+                            <div className="text-xs text-gray-500">Confidence: {c.confidence}%</div>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Can Codes section */}
+              {hasAnyCanCodes && (
+                <div>
+                  <h2 className="text-sm font-semibold text-gray-600 mb-3">Dåsekoder</h2>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {candidateGroups.canCodes.map((c) => {
+                      const formatted = formatISOToDisplay(c.iso, format);
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          className={`text-left p-4 border rounded-lg ${selectedId === c.id ? 'border-blue-500 ring-2 ring-blue-200' : 'border-gray-200'}`}
+                          onClick={() => setSelectedId(c.id)}
+                          data-testid="candidate-card"
+                        >
+                          <div className="text-sm text-gray-500">ISO: {c.iso}</div>
+                          <div className="text-lg font-semibold">{formatted || c.display || c.iso}</div>
+                          {typeof c.confidence === 'number' && (
+                            <div className="text-xs text-gray-500">Confidence: {c.confidence}%</div>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Other section */}
+              {hasAnyOther && (
+                <div>
+                  <h2 className="text-sm font-semibold text-gray-600 mb-3">Andre datoer</h2>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {candidateGroups.other.map((c) => {
+                      const formatted = formatISOToDisplay(c.iso, format);
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          className={`text-left p-4 border rounded-lg ${selectedId === c.id ? 'border-blue-500 ring-2 ring-blue-200' : 'border-gray-200'}`}
+                          onClick={() => setSelectedId(c.id)}
+                          data-testid="candidate-card"
+                        >
+                          <div className="text-sm text-gray-500">ISO: {c.iso}</div>
+                          <div className="text-lg font-semibold">{formatted || c.display || c.iso}</div>
+                          {typeof c.confidence === 'number' && (
+                            <div className="text-xs text-gray-500">Confidence: {c.confidence}%</div>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div className="p-4 border border-amber-200 bg-amber-50 rounded-lg">

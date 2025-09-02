@@ -35,3 +35,21 @@ cd CanCheck && npm install && npm run dev
 - `npm run build` - Build for production
 - `npm run test:unit` - Run unit tests with dot reporter
 - `npm run test:e2e` - Run e2e tests
+
+## Deploy on Vercel
+
+To deploy the frontend to Vercel:
+
+1. **Vercel Configuration:**
+   - Project root directory: `CanCheck`
+   - Build command: `npm run build`
+   - Output directory: `dist`
+
+2. **Environment Variables:**
+   - Set `VITE_API_BASE_URL` to your Mocha backend URL (e.g., `https://YOUR-MOCHA-APP.mocha.app`)
+
+3. **Backend Requirements:**
+   - Your Mocha backend must allow CORS from your Vercel domain
+   - If using cookie authentication, cookies must be set with `SameSite=None; Secure` for cross-origin requests
+
+**Note:** Locally, leaving `VITE_API_BASE_URL` empty will continue to work with the development server proxy.

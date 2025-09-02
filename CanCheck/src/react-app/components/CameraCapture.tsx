@@ -2,11 +2,12 @@ import { useState, useRef, useCallback } from 'react';
 import { Camera, X, RotateCcw, Upload } from 'lucide-react';
 import { Banner } from '@/react-app/components/ui/banner';
 import { createWorker, PSM } from 'tesseract.js';
-import { extractDateFromText, pickBestCandidate } from '@/react-app/utils/dateExtraction';
+import { extractDateFromText, pickBestCandidate, formatDateForDisplay } from '@/react-app/utils/dateExtraction';
 import { parseCanStamp } from '@/react-app/utils/canCode';
 import { useScanSession, convertDateCandidateToScanCandidate } from '@/react-app/state/scanSession';
 import { isTestMode, getMockOcrText } from '@/react-app/testing/testMode';
 import { toast } from '@/hooks/use-toast';
+import { api } from '@/react-app/services/api';
 
 interface CameraCaptureProps {
   onCapture: (scanId: number) => void;
@@ -101,6 +102,7 @@ export default function CameraCapture({ onCapture, onClose, scanType }: CameraCa
   const [isUploading, setIsUploading] = useState(false);
   const [detectedOcrMode, setDetectedOcrMode] = useState<'sheet' | 'stamp' | null>(null);
   const [manualOcrMode, setManualOcrMode] = useState<'sheet' | 'stamp' | null>(null);
+  const [lowConfidence, setLowConfidence] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { 
     setImageUrl, 
@@ -515,15 +517,18 @@ Batch: ABC123`;
           });
         }
         
-        const { data: { text: ocrText, confidence: ocrConfidence } } = await worker.recognize(imageToProcess);
+        const { data: { text: recognizedText, confidence: recognizedConfidence } } = await worker.recognize(imageToProcess);
         await worker.terminate();
         
-        text = ocrText;
-        confidence = ocrConfidence;
+        text = recognizedText;
+        confidence = recognizedConfidence;
       }
       
       // Store OCR results in session state
       setOcrResult(text, confidence);
+      
+      // Set low confidence flag
+      setLowConfidence(((confidence ?? 0) < 40) || ((text ?? '').trim().length < 4));
       
       // 🐛 DEBUG: OCR Success
       console.log('✅ OCR SUCCESS:', {
@@ -562,11 +567,16 @@ Batch: ABC123`;
         setCandidates(candidates);
         
         if (canCodeResult && canCodeResult.dateISO) {
-          detectedDate = canCodeResult.dateISO;
-          detectedDateFormat = 'YYYY-MM-DD';
+          // Use detected format from dateRules instead of hardcoded format
+          detectedDate = formatDateForDisplay(canCodeResult.dateISO, 'DD.MM.YY');
+          detectedDateFormat = 'DD.MM.YY';
           canMeta = {
             time: canCodeResult.time || null,
-            batch: canCodeResult.batch || null
+            batch: canCodeResult.batch || null,
+            // Optionally include detected kind for local use
+            kind: canCodeResult.kind,
+            label: canCodeResult.label,
+            hadExplicitLetter: canCodeResult.hadExplicitLetter
           };
         }
       }
@@ -583,38 +593,24 @@ Batch: ABC123`;
       
       console.log('Sending request body:', requestBody);
       
-      const response = await fetch('/api/scans', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(requestBody),
+      const result = await api.post<{ scan_id: number }>('/api/scans', requestBody);
+      console.log('✅ SCAN CREATED:', result);
+      
+      // Store scan ID in session state and record end time
+      setScanId(result.scan_id);
+      setProcessingTimes(processingStartTime, Date.now());
+      
+      // 🐛 DEBUG: OCR End Success
+      console.log('🎉 OCR END SUCCESS:', {
+        timestamp: new Date().toISOString(),
+        scanId: result.scan_id,
+        totalProcessingTime: Date.now() - processingStartTime + 'ms'
       });
-
-      if (response.ok) {
-        const result = await response.json();
-        console.log('✅ SCAN CREATED:', result);
-        
-        // Store scan ID in session state and record end time
-        setScanId(result.scan_id);
-        setProcessingTimes(processingStartTime, Date.now());
-        
-        // 🐛 DEBUG: OCR End Success
-        console.log('🎉 OCR END SUCCESS:', {
-          timestamp: new Date().toISOString(),
-          scanId: result.scan_id,
-          totalProcessingTime: Date.now() - processingStartTime + 'ms'
-        });
-        
-        // Toast notification for OCR success
-        toast({ title: `✅ OCR completed! Scan ID: ${result.scan_id}`, duration: isTestMode() ? 1500 : undefined });
-        
-        onCapture(result.scan_id);
-      } else {
-        const errorText = await response.text();
-        console.error('❌ API ERROR:', response.status, errorText);
-        throw new Error(`API Error: ${response.status}`);
-      }
+      
+      // Toast notification for OCR success
+      toast({ title: `✅ OCR completed! Scan ID: ${result.scan_id}`, duration: isTestMode() ? 1500 : undefined });
+      
+      onCapture(result.scan_id);
     } catch (error) {
       // 🐛 DEBUG: OCR Error
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
@@ -795,10 +791,10 @@ Batch: ABC123`;
           {/* Low confidence hint */}
           {scanType === 'can' && (
             <div className="pt-md">
-              {((ocrConfidence || 0) < 0.4) || ((ocrText || '').length < 4) ? (
-                <Banner variant="info" className="text-sm">
-                  <strong>Tip:</strong> Drej dåsen, øg lysstyrke, og prøv igen for mere præcise resultater.
-                </Banner>
+              {lowConfidence ? (
+                <div className="mt-2 text-xs text-amber-700">
+                  Tip: drej dåsen, øg lysstyrke, og prøv igen.
+                </div>
               ) : null}
             </div>
           )}

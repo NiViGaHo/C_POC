@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
-import { TeamScheduleScreen } from '@/react-app/components/screens/TeamScheduleScreen';
-
-type Schedule = { days: string[]; interval: number; startTime: string; endTime: string; graceMinutes: number; timezone: string };
-type Slot = { id: string; date: string; time: string; status: 'scheduled' | 'completed' | 'missed' };
+import { TeamScheduleScreen, type Schedule, type Slot } from '@/react-app/components/screens/TeamScheduleScreen';
+import { api } from '@/react-app/services/api';
 
 export default function TeamSchedulePage() {
   const [schedule, setSchedule] = useState<Schedule | null>(null);
@@ -12,12 +10,14 @@ export default function TeamSchedulePage() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [schedRes, slotsRes] = await Promise.all([
-          fetch('/api/team/schedule'),
-          fetch('/api/team/schedule/upcoming')
+        const [scheduleData, slotsData] = await Promise.all([
+          api.get<Schedule>('/api/team/schedule').catch(() => null),
+          api.get<Slot[]>('/api/team/schedule/upcoming').catch(() => [])
         ]);
-        if (schedRes.ok) setSchedule(await schedRes.json());
-        if (slotsRes.ok) setUpcomingSlots(await slotsRes.json());
+        if (scheduleData) setSchedule(scheduleData);
+        if (slotsData) setUpcomingSlots(slotsData);
+      } catch (error) {
+        console.error('Failed to fetch schedule data:', error);
       } finally {
         setLoading(false);
       }
@@ -25,10 +25,10 @@ export default function TeamSchedulePage() {
     fetchData();
   }, []);
 
-  if (loading || !schedule) return null;
+  if (loading) return null;
 
   return (
-    <TeamScheduleScreen schedule={schedule} upcomingSlots={upcomingSlots} />
+    <TeamScheduleScreen schedule={schedule ?? undefined} upcomingSlots={upcomingSlots} />
   );
 }
 

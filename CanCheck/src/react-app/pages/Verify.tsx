@@ -10,6 +10,7 @@ import { toast } from '@/hooks/use-toast';
 import { parseCanStamp } from '@/react-app/utils/canCode';
 import { useScanSession, convertDateCandidateToScanCandidate } from '@/react-app/state/scanSession';
 import { isTestMode, setTestFlag } from '@/react-app/testing/testMode';
+import { api } from '@/react-app/services/api';
 
 // Shared toast wrapper
 const showToast = (message: string, type: 'success' | 'error' | 'warning' = 'error') => {
@@ -64,11 +65,9 @@ export default function VerifyPage() {
   const fetchScan = async () => {
     try {
       setFetchError(null); // Clear any previous errors
-      const response = await fetch(`/api/scans/${id}`);
-      if (response.ok) {
-        const data = await response.json();
-        console.log('Fetched scan data:', data);
-        setScan(data);
+      const data = await api.get<Scan>(`/api/scans/${id}`);
+      console.log('Fetched scan data:', data);
+      setScan(data);
         
         // Use candidates from session state or extract from text if not available
         if (candidates.length === 0 && data.extracted_text) {
@@ -90,8 +89,8 @@ export default function VerifyPage() {
               source: 'can_code',
               format: 'DD.MM.YY',
               // Store can metadata for later use
-              time: canCodeResult.time,
-              batch: canCodeResult.batch
+              time: canCodeResult.time ?? undefined,
+              batch: canCodeResult.batch ?? undefined
             };
             
             // Check if this candidate already exists to avoid duplicates
@@ -115,16 +114,9 @@ export default function VerifyPage() {
           }
         }
 
-        // Set test flag when scan is loaded (test mode only)
-        if (isTestMode()) {
-          setTestFlag('__SCAN_LOADED__', true);
-        }
-      } else if (response.status === 404) {
-        navigate('/dashboard');
-      } else {
-        const errorText = await response.text();
-        console.error('Failed to fetch scan:', response.status, errorText);
-        setFetchError(`Failed to load scan: ${response.status} ${errorText}`);
+      // Set test flag when scan is loaded (test mode only)
+      if (isTestMode()) {
+        setTestFlag('__SCAN_LOADED__', true);
       }
     } catch (error) {
       console.error('Failed to fetch scan:', error);
@@ -207,7 +199,6 @@ export default function VerifyPage() {
     );
   }
 
-  const candidateGroups = groupCandidatesByType(candidates || []);
   const hasOcrData = !!(ocrText || scan?.extracted_text);
   const hasAnyCandidates = candidates && candidates.length > 0;
 
@@ -219,25 +210,17 @@ export default function VerifyPage() {
       onUpsertReferenceFormat={async (fmt) => {
         // Upsert team reference format
         try {
-          await fetch('/api/reference-date-formats', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ date_value: getCurrentDateValue(), date_format: fmt })
-          });
+          await api.post('/api/reference-date-formats', { date_format: fmt });
         } catch (e) {
           console.warn('Failed to upsert reference format', e);
         }
       }}
       onVerify={async ({ iso, format, type }) => {
-        const response = await fetch(`/api/scans/${scan?.id}/verify`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ verified_date: getCurrentDateValue(), verified_format: format })
-        });
-        if (!response.ok) {
-          showToast('Kunne ikke gemme verifikation.', 'error');
-        } else {
+        try {
+          await api.put(`/api/scans/${scan?.id}/verify`, { verified_date: iso, verified_format: format });
           navigate('/result');
+        } catch (error) {
+          showToast('Kunne ikke gemme verifikation.', 'error');
         }
       }}
     />

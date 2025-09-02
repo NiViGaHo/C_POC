@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AdminUsersScreen } from '@/react-app/components/screens/AdminUsersScreen';
 import { isTestMode } from '@/react-app/testing/testMode';
+import { api } from '@/react-app/services/api';
 
 type User = { id: string; email: string; role: 'admin' | 'operator' | 'viewer'; status: 'active' | 'invited' | 'inactive'; lastActive?: string };
 
@@ -11,11 +12,10 @@ export default function AdminUsersPage() {
   useEffect(() => {
     const fetchUsers = async () => {
       try {
-        const res = await fetch('/api/admin/users');
-        if (res.ok) {
-          const data = await res.json();
-          setUsers(data);
-        }
+        const data = await api.get<User[]>('/api/admin/users');
+        setUsers(data);
+      } catch (error) {
+        console.error('Failed to fetch users:', error);
       } finally {
         setLoading(false);
       }

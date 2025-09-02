@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useParams } from 'react-router';
 import { VerifyScreen } from '@/react-app/components/screens/VerifyScreen';
 import { detectFormatHint } from '@/react-app/utils/dateExtraction';
@@ -34,7 +34,7 @@ export default function VerifyScreenAdapter({
 
   const initialFormat = useMemo(() => detectFormatHint(extractedText) || referenceFormat || 'DD.MM.YY', [extractedText, referenceFormat]);
   const [selectedFormat, setSelectedFormat] = useState<string>(initialFormat);
-  const [selectedId, setSelectedId] = useState<string>(candidates[0]?.id || '');
+  const [selectedId, setSelectedId] = useState<string>('');
   const [manualDate, setManualDate] = useState<string>('');
 
   const uiCandidates = useMemo(() => {
@@ -46,6 +46,26 @@ export default function VerifyScreenAdapter({
       confidence: Math.round(c.score * 100),
     }));
   }, [candidates]);
+
+  // Auto-select the best candidate for can scans (prefer explicit E/P letters)
+  const initialSelectedId = useMemo(() => {
+    if (candidates.length === 0) return '';
+    
+    // For can scans, prefer candidates with explicit letters and higher scores
+    const sortedCandidates = [...candidates].sort((a, b) => {
+      // First, prefer candidates with higher scores (which already include explicit letter bonus)
+      return b.score - a.score;
+    });
+    
+    return sortedCandidates[0].id;
+  }, [candidates]);
+
+  // Set initial selected ID when candidates change
+  useEffect(() => {
+    if (!selectedId && initialSelectedId) {
+      setSelectedId(initialSelectedId);
+    }
+  }, [initialSelectedId, selectedId]);
 
   const selected = candidates.find(c => c.id === selectedId) || null;
 

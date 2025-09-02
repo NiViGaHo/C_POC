@@ -1,35 +1,26 @@
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test'
+import dotenv from 'dotenv'
+dotenv.config()
 
 export default defineConfig({
-  testDir: './src/test/e2e',
+  testDir: './e2e',
   fullyParallel: true,
-  forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
-  reporter: [['list'], ['html', { outputFolder: 'playwright-report', open: 'never' }]],
-  timeout: 30000, // 30 second timeout per test
-  expect: {
-    timeout: 10000, // 10 second timeout for assertions
-  },
+  reporter: [['list']],
   use: {
-    baseURL: 'http://localhost:5173',
-    headless: true,
-    trace: 'retain-on-failure',
-    video: 'retain-on-failure',
+    baseURL: process.env.E2E_BASE_URL || 'http://localhost:5173',
+    trace: 'on-first-retry',
     screenshot: 'only-on-failure',
-    actionTimeout: 15000,
-    navigationTimeout: 20000,
+    video: 'retain-on-failure'
+  },
+  webServer: {
+    command: 'npm run preview',
+    url: 'http://localhost:5173',
+    reuseExistingServer: true,
+    timeout: 120000
   },
   projects: [
-    {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
-    },
-  ],
-  webServer: {
-    command: 'VITE_TEST_MODE=true npm run dev',
-    port: 5173,
-    reuseExistingServer: !process.env.CI,
-  },
-  globalSetup: require.resolve('./src/test/global-setup.ts'),
-});
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'firefox',  use: { ...devices['Desktop Firefox'] } },
+    { name: 'webkit',   use: { ...devices['Desktop Safari'] } }
+  ]
+})

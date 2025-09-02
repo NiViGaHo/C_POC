@@ -1,3 +1,3 @@
-export { AdminUsersScreen } from '@/react-app/components/screens/AdminUsersScreen.local';
+export { AdminUsersScreen } from './AdminUsersScreen.local';
 
 

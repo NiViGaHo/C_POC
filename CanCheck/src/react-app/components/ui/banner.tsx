@@ -21,14 +21,16 @@ const bannerVariants = cva(
   }
 )
 
-const iconMap = {
+type BannerVariant = 'info' | 'warning' | 'danger' | 'success';
+
+const iconMap: Record<BannerVariant, React.ComponentType<any>> = {
   info: Info,
   success: CheckCircle,
   warning: AlertTriangle,
   danger: AlertCircle
 }
 
-const colorMap = {
+const colorMap: Record<BannerVariant, string> = {
   info: "text-primary",
   success: "text-success",
   warning: "text-warning",
@@ -45,7 +47,8 @@ export interface BannerProps
 
 const Banner = React.forwardRef<HTMLDivElement, BannerProps>(
   ({ className, variant = "info", dismissible, onDismiss, title, children, ...props }, ref) => {
-    const Icon = iconMap[variant]
+    const safeVariant = (variant ?? "info") as BannerVariant;
+    const Icon = iconMap[safeVariant]
     
     return (
       <div
@@ -54,7 +57,7 @@ const Banner = React.forwardRef<HTMLDivElement, BannerProps>(
         role="alert"
         {...props}
       >
-        <Icon className={cn("h-5 w-5 flex-shrink-0 mt-0.5", colorMap[variant])} />
+        <Icon className={cn("h-5 w-5 flex-shrink-0 mt-0.5", colorMap[safeVariant])} />
         <div className="flex-1 min-w-0">
           {title && (
             <div className="font-medium text-sm mb-1">{title}</div>
